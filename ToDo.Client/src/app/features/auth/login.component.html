@@ -1,0 +1,44 @@
+<div class="login-container">
+  <div class="login-card">
+    <h1>Вход в систему</h1>
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input
+          type="email"
+          id="email"
+          formControlName="email"
+          class="form-control"
+          placeholder="Введите ваш email"
+          [class.is-invalid]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Пароль</label>
+        <input
+          type="password"
+          id="password"
+          formControlName="password"
+          class="form-control"
+          placeholder="Введите ваш пароль"
+          [class.is-invalid]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched"
+        />
+      </div>
+
+      <div *ngIf="errorMessage" class="alert alert-danger">
+        {{ errorMessage }}
+      </div>
+
+      <button type="submit" class="btn btn-primary" [disabled]="loginForm.invalid || isLoading">
+        <span *ngIf="!isLoading">Вход</span>
+        <span *ngIf="isLoading">Загрузка...</span>
+      </button>
+    </form>
+
+    <p class="register-link">
+      Нет аккаунта? <a routerLink="/register">Зарегистрируйтесь</a>
+    </p>
+  </div>
+</div>

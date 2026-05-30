@@ -1,0 +1,287 @@
+<div class="dashboard-container">
+  <header class="dashboard-header">
+    <div class="header-content">
+      <h1>Мои задачи</h1>
+      <div class="user-menu">
+        <span class="user-email">{{ currentUser()?.email }}</span>
+        <button class="btn-logout" (click)="logout()">Выход</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Всплывающий тост для уведомлений -->
+  <div class="toast-container" *ngIf="toastMessage() as msg" [ngClass]="toastType()">
+    <div class="toast-content">
+      <span class="toast-icon">{{ toastType() === 'success' ? '✨' : '⚠️' }}</span>
+      <span class="toast-text">{{ msg }}</span>
+    </div>
+  </div>
+
+  <main class="dashboard-main">
+    <!-- Двухколоночная сетка для верхней секции -->
+    <div class="top-grid">
+      
+      <!-- Колонка 1: Создание задачи -->
+      <section class="create-task-section">
+        <div class="create-task-card">
+          <h2>Добавить новую задачу</h2>
+          <div class="create-task-form">
+            <div class="form-group-custom">
+              <input type="text"
+                     [value]="newTaskTitle()"
+                     (input)="newTaskTitle.set($any($event.target).value)"
+                     placeholder="Введите название задачи..."
+                     class="task-input"
+                     (keyup.enter)="addTask()"
+                     [disabled]="isCreatingTask()" />
+            </div>
+
+            <div class="form-group-custom">
+              <label for="categorySelect">Категория:</label>
+              <select id="categorySelect"
+                      [value]="selectedCategoryId()"
+                      (change)="selectedCategoryId.set($any($event.target).value)"
+                      class="form-control">
+                <option value="">Без категории</option>
+                <option *ngFor="let cat of categoryService.categories()"
+                        [value]="cat.id">
+                  {{ cat.name }}
+                </option>
+              </select>
+            </div>
+
+            <div *ngIf="createTaskError() as error" class="alert alert-danger">
+              {{ error }}
+            </div>
+
+            <button class="btn btn-primary btn-add-task"
+                    (click)="addTask()"
+                    [disabled]="isCreatingTask() || !newTaskTitle().trim()">
+              <span *ngIf="!isCreatingTask()">+ Добавить задачу</span>
+              <span *ngIf="isCreatingTask()">Создание...</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Колонка 2: Управление категориями -->
+      <section class="categories-management-section">
+        <div class="categories-card">
+          <h2>Управление категориями</h2>
+          
+          <!-- Форма добавления новой категории -->
+          <div class="add-category-inline">
+            <input type="text"
+                   [value]="newCategoryName()"
+                   (input)="newCategoryName.set($any($event.target).value)"
+                   placeholder="Новая категория..."
+                   class="category-input"
+                   (keyup.enter)="addCategory()" />
+            <button class="btn btn-secondary btn-add-cat" (click)="addCategory()">
+              +
+            </button>
+          </div>
+
+          <!-- Список категорий с inline-редактированием -->
+          <div class="categories-list">
+            <div *ngIf="categoryService.categories().length === 0" class="no-categories">
+              <p>Нет созданных категорий</p>
+            </div>
+            
+            <div *ngFor="let cat of categoryService.categories()" class="category-item">
+              <!-- Режим редактирования -->
+              <div *ngIf="isEditingCategory()[cat.id]; else displayMode" class="category-edit-mode">
+                <input type="text"
+                       [value]="editCategoryName()"
+                       (input)="editCategoryName.set($any($event.target).value)"
+                       class="category-edit-input"
+                       (keyup.enter)="saveCategory(cat.id)" />
+                <div class="category-edit-actions">
+                  <button class="btn-icon btn-save" (click)="saveCategory(cat.id)" title="Сохранить">✔️</button>
+                  <button class="btn-icon btn-cancel" (click)="cancelEditCategory()" title="Отмена">❌</button>
+                </div>
+              </div>
+              
+              <!-- Режим отображения -->
+              <ng-template #displayMode>
+                <span class="category-name">{{ cat.name }}</span>
+                <div class="category-actions">
+                  <button class="btn-icon btn-edit" (click)="startEditCategory(cat)" title="Редактировать">✏️</button>
+                  <button class="btn-icon btn-delete-cat" (click)="deleteCategory(cat.id)" title="Удалить">🗑️</button>
+                </div>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+      </section>
+      
+    </div>
+
+    <!-- Статистика -->
+    <section class="stats-section">
+      <div class="stat-card">
+        <div class="stat-number">{{ completedTasks() }}</div>
+        <div class="stat-label">Завершено</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">{{ pendingTasks() }}</div>
+        <div class="stat-label">В ожидании</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">{{ completionPercentage() }}%</div>
+        <div class="stat-label">Прогресс</div>
+      </div>
+    </section>
+
+    <div *ngIf="tasksError() as error" class="alert alert-danger">
+      {{ error }}
+      <button class="btn-close" (click)="taskService.clearError()">×</button>
+    </div>
+
+    <!-- Поиск, фильтры и сортировка -->
+    <section class="search-filter-section">
+      <div class="search-box">
+        <input type="text"
+               [value]="taskService.searchQuery()"
+               (input)="searchTasks($any($event.target).value)"
+               placeholder="Поиск задач..."
+               class="search-input" />
+        <button *ngIf="taskService.searchQuery()" 
+                (click)="clearSearch()"
+                class="btn-clear-search">
+          Очистить поиск
+        </button>
+      </div>
+
+      <!-- Фильтр по категориям -->
+      <div class="filter-box">
+        <label for="categoryFilter">Фильтр:</label>
+        <select id="categoryFilter"
+                [value]="selectedFilterCategoryId()"
+                (change)="selectedFilterCategoryId.set($any($event.target).value); filterByCategory($any($event.target).value)"
+                class="form-control">
+          <option value="">Все категории</option>
+          <option *ngFor="let cat of categoryService.categories()"
+                  [value]="cat.id">
+            {{ cat.name }}
+          </option>
+        </select>
+      </div>
+
+      <!-- Сортировка -->
+      <div class="sort-box">
+        <label for="sortSelector">Сортировка:</label>
+        <select id="sortSelector"
+                [value]="sortBy() + '-' + sortOrder()"
+                (change)="changeSort($any($event.target).value.split('-')[0], $any($event.target).value.split('-')[1])"
+                class="form-control">
+          <option value="createdAt-desc">Сначала новые</option>
+          <option value="createdAt-asc">Сначала старые</option>
+          <option value="duedate-asc">Срок выполнения (возр.)</option>
+          <option value="duedate-desc">Срок выполнения (убыв.)</option>
+          <option value="title-asc">Название (А-Я)</option>
+          <option value="title-desc">Название (Я-А)</option>
+        </select>
+      </div>
+
+      <div class="pagination-controls">
+        <button class="btn btn-sm" (click)="previousPage()" [disabled]="!hasPreviousPage()">
+          ←
+        </button>
+        <span class="page-info">
+          {{ taskService.currentPage() }} / {{ taskService.totalPages() }}
+        </span>
+        <button class="btn btn-sm" (click)="nextPage()" [disabled]="!hasNextPage()">
+          →
+        </button>
+      </div>
+
+      <div class="page-size-selector">
+        <label for="pageSize">На странице:</label>
+        <select id="pageSize" 
+                [value]="selectedPageSize()"
+                (change)="setPageSize($any($event.target).value)"
+                class="form-control">
+          <option [value]="5">5</option>
+          <option [value]="10">10</option>
+          <option [value]="20">20</option>
+          <option [value]="50">50</option>
+        </select>
+      </div>
+    </section>
+
+    <div *ngIf="isLoadingTasks()" class="loading">
+      <div class="spinner"></div>
+      <p>Загрузка задач...</p>
+    </div>
+
+    <!-- Список задач -->
+    <section *ngIf="!isLoadingTasks()" class="tasks-section">
+      <h2>Список задач</h2>
+
+      <div *ngIf="!tasks() || tasks()?.length === 0" class="no-tasks">
+        <p>Нет задач. Начните с создания новой задачи!</p>
+      </div>
+
+      <div *ngIf="tasks()?.length! > 0" class="tasks-list">
+        <div *ngFor="let task of tasks()" class="task-item" [class.completed]="task.isCompleted">
+          <div class="task-checkbox">
+            <input type="checkbox"
+                   [checked]="task.isCompleted"
+                   (change)="toggleTaskStatus(task)"
+                   class="checkbox" />
+          </div>
+
+          <div class="task-content">
+            <!-- Режим редактирования названия задачи -->
+            <div *ngIf="isEditingTaskTitle()[task.id]; else displayTaskTitle" class="task-title-edit-mode">
+              <input type="text"
+                     [value]="editTaskTitleName()"
+                     (input)="editTaskTitleName.set($any($event.target).value)"
+                     class="task-title-edit-input"
+                     (keyup.enter)="saveTaskTitle(task)" />
+              <div class="task-title-edit-actions">
+                <button class="btn-icon btn-save" (click)="saveTaskTitle(task)" title="Сохранить">✔️</button>
+                <button class="btn-icon btn-cancel" (click)="cancelEditTaskTitle()" title="Отмена">❌</button>
+              </div>
+            </div>
+
+            <!-- Режим отображения названия задачи -->
+            <ng-template #displayTaskTitle>
+              <div class="task-title-container">
+                <h3 class="task-title" [class.line-through]="task.isCompleted">
+                  {{ task.title }}
+                </h3>
+                <button class="btn-icon btn-edit-task-title" (click)="startEditTaskTitle(task)" title="Редактировать название">
+                  ✏️
+                </button>
+              </div>
+            </ng-template>
+
+            <p *ngIf="task.description" class="task-description">
+              {{ task.description }}
+            </p>
+            <div class="task-meta">
+              <span class="task-category" *ngIf="task.categoryName">
+                {{ task.categoryName }}
+              </span>
+              <span [ngClass]="'status ' + getStatusClass(task.isCompleted)">
+                {{ getStatusName(task.isCompleted) }}
+              </span>
+              <span *ngIf="task.dueDate" class="task-due-date">
+                Срок: {{ task.dueDate | date: 'dd.MM.yyyy' }}
+              </span>
+              <span class="task-created-date">
+                Создано: {{ task.createdAt | date: 'dd.MM.yyyy HH:mm' }}
+              </span>
+            </div>
+          </div>
+
+          <button class="btn-delete" (click)="deleteTask(task.id)" title="Удалить задачу">
+            🗑️
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>

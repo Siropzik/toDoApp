@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ToDo.API/ToDo.API.csproj" Id="65fcd7d5-19ab-4082-9267-88b30df5b7ca" />
+  <Project Path="ToDo.Core/ToDo.Core.csproj" />
+  <Project Path="ToDo.Data/ToDo.Data.csproj" />
+  <Project Path="ToDo.Services/ToDo.Services.csproj" Id="61df2fea-5224-42cc-965c-4c3c0ac4d92d" />
+</Solution>
